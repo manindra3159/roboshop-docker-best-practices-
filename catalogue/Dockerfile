@@ -1,9 +1,12 @@
-FROM node:24.23.0-alpine3.24
+FROM node:24.23.0-alpine3.24 AS builder
 # WORKDIR create /app and move the inside the /app
-EXPOSE 8080
 WORKDIR /app
 COPY package.json ./
 COPY server.js ./
 RUN npm install 
-ENV MONGO_URL="mongodb://mongodb:27017/catalogue"
+
+FROM node:24.23.0-alpine3.24
+WORKDIR /app
+EXPOSE 8080
+COPY --from=builder /app /app
 CMD ["node", "server.js"]
