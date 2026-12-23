@@ -1,0 +1,97 @@
+services:
+  mongodb:
+    image: mani315/mongodb:1.0.0 #docker build -t mongodb:1.0.0 .
+    build: ./mongodb # docker file exists in the root folder ./mongodb
+    container_name: mongodb # --name mongodb
+    volumes:
+    - mongodb-data:/data/db
+  catalogue:
+    image: mani315/catalogue:1.0.0
+    build: ./catalogue
+    container_name: catalogue
+    depends_on: 
+    - mongodb
+  redis:
+    container_name: redis
+    image: redis:7.4.12
+    volumes:
+    - redis-data:/data
+  user: 
+    image: mani315/user:1.0.0
+    build: ./user
+    container_name: user
+    depends_on:
+    - mongodb
+    - redis 
+  cart: 
+    image: mani315/cart:1.0.0
+    build: ./cart
+    container_name: cart
+    environment: 
+      REDIS_HOST: "redis"
+      CATALOGUE_HOST: "catalogue"
+      CATALOGUE_PORT: "8080"
+  mysql: 
+    image: mani315/mysql:1.0.0
+    build: ./mysql 
+    container_name: mysql 
+    environment:
+      MYSQL_ROOT_PASSWORD: "RoboShop@1"
+    volumes:
+    - mysql-data:/var/lib/mysql
+  shipping: 
+    image: mani315/shipping:1.0.0
+    build: ./shipping
+    container_name: shipping
+    environment: 
+       CART_ENDPOINT: "cart:8080"
+       DB_HOST: "mysql"
+       DB_USER: "shipping"
+       DB_PASSWORD: "RoboShop@1"
+    depends_on:
+    - mysql
+  rabbitmq: 
+    image: rabbitmq:3.13
+    container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: roboshop
+      RABBITMQ_DEFAULT_PASS: roboshop123
+    volumes:
+    - rabbitmq-data:/var/lib/rabbitmq  
+  payment: 
+    image: payment:1.0.0
+    container_name: payment
+    build: ./payment
+    environment:
+      CART_HOST: "cart"
+      CART_PORT: "8080"
+      USER_HOST: "user"
+      USER_PORT: "8080"
+      AMQP_HOST: "rabbitmq"
+      AMQP_USER: "roboshop"
+      AMQP_PASS: "roboshop123"
+    depends_on:
+    - rabbitmq
+  frontend:
+    image: mani315/frontend:1.0.0
+    container_name: frontend
+    build: ./frontend
+    ports: # -p 80:80
+    - "80:80"
+    depends_on:
+    - catalogue
+    - user
+    - cart
+    - payment
+    - shipping
+
+#docker network create for roboshop
+networks:
+   default:
+     driver: bridge 
+     name: roboshop
+volumes: 
+  mongodb-data: # docker volume create mongodb-data
+  redis-data:
+  mysql-data:
+  rabbitmq-data:
